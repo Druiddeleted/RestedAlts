@@ -6,6 +6,7 @@ local HELP = {
     "/rested config — open settings",
     "/rested rank [0-5||auto] — show or set this character's Well Rested rank (auto = detect)",
     "/rested forget <name> — remove a character (first or full name)",
+    "/rested track <name> — track a character you hid with \"Don't track\"",
     "/rested summary — print the login summary now",
 }
 
@@ -15,17 +16,34 @@ if NS.DEV then
     HELP[#HELP + 1] = "/rested log clear — clear the log"
 end
 
-local function forget(name)
+-- The one character matching a first or full name, or nil after saying why.
+local function findByName(name)
     name = name:lower()
     local hits = {}
     for g, c in pairs(DB.Chars()) do
         if (c.name or ""):lower() == name or NS.FullName(c):lower() == name then hits[#hits + 1] = g end
     end
-    if #hits == 0 then return NS.Say("no character named " .. name) end
-    if #hits > 1 then return NS.Say("more than one " .. name .. "; right-click its row in the window instead") end
-    local c = DB.Char(hits[1])
-    DB.Forget(hits[1])
+    if #hits == 0 then NS.Say("no character named " .. name); return end
+    if #hits > 1 then NS.Say("more than one " .. name .. "; right-click its row in the window instead"); return end
+    return hits[1]
+end
+
+local function forget(name)
+    local g = findByName(name)
+    if not g then return end
+    local c = DB.Char(g)
+    DB.Forget(g)
     NS.Say("forgot " .. NS.ColoredName(c))
+    if NS.UI then NS.UI.Refresh() end
+end
+
+local function track(name)
+    local g = findByName(name)
+    if not g then return end
+    local c = DB.Char(g)
+    if not c.ignored then return NS.Say(NS.ColoredName(c) .. " is already tracked") end
+    c.ignored = nil
+    NS.Say("tracking " .. NS.ColoredName(c) .. " again")
     if NS.UI then NS.UI.Refresh() end
 end
 
@@ -59,6 +77,8 @@ SlashCmdList.RESTEDALTS = function(msg)
         if NS.UI then NS.UI.Refresh() end
     elseif cmd == "forget" and rest ~= "" then
         forget(rest)
+    elseif cmd == "track" and rest ~= "" then
+        track(rest)
     elseif cmd == "summary" then
         T.LoginSummary()
     elseif cmd == "probe" and NS.DEV then

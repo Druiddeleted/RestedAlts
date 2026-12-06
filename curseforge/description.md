@@ -32,7 +32,7 @@ The addon reads your Well Rested rank from the talent itself, so there's nothing
 
 ## Settings
 
-All options are in the game's own menu: **Options → AddOns → RestedAlts**. A **This character** page holds the per-character Well Rested rank and a "Don't track" switch.
+All options are in the game's own menu: **Options → AddOns → RestedAlts**. A **This character** page holds the per-character Well Rested rank and a "Don't track" switch. Hidden characters are listed behind the "N hidden · show" link at the bottom of the window; right-click one to track it again.
 
 ## Commands
 
@@ -40,6 +40,7 @@ All options are in the game's own menu: **Options → AddOns → RestedAlts**. A
 - `/rested config`: open settings
 - `/rested rank <0-5|auto>`: this character's Well Rested rank
 - `/rested forget <name>`: remove a character
+- `/rested track <name>`: track a character you hid with "Don't track"
 - `/rested summary`: print the login summary now
 
 ## How accurate is it?

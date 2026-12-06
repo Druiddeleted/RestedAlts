@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Characters hidden with "Don't track" can be brought back: the window footer
+  shows "N hidden · show", which lists them as dimmed rows. Right-click one and
+  choose **Track again**.
+- `/rested track <name>` does the same from chat.
+
 ## 0.1.1
 
 - Fixed: Well Rested was detected as rank 5 on every character, because the

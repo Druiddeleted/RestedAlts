@@ -32,17 +32,20 @@ local BAR = {
 local function paint(s, color) return "|c" .. color .. s .. "|r" end
 
 local frame, colHeader, footer, empty
-local rows, maxRows = {}, {}
+local rows, maxRows, hiddenRows = {}, {}, {}
 local ticker
+local showHidden = false -- this session only: list "don't track" characters
 
 -- ---------------------------------------------------------------- data -----
 
 local function entries()
     local now = time()
-    local list, maxed, rulesets = {}, {}, {}
+    local list, maxed, hidden, rulesets = {}, {}, {}, {}
     local nRulesets, pinned = 0, nil
     for g, c in pairs(DB.Chars()) do
-        if not c.ignored and c.ts then
+        if c.ignored then
+            hidden[#hidden + 1] = { guid = g, c = c, hidden = true }
+        elseif c.ts then
             local e = { guid = g, c = c, current = T.IsCurrent(g) }
             e.p = R.Project(c, now, e.current)
             if e.current and not e.p.maxLevel then
@@ -77,8 +80,9 @@ local function entries()
         end)
     end
     table.sort(maxed, byName)
+    table.sort(hidden, byName)
     if pinned then table.insert(list, 1, pinned) end
-    return list, maxed, nRulesets > 1, now
+    return list, maxed, hidden, nRulesets > 1, now
 end
 
 function UI.RestedText(p)
@@ -106,6 +110,13 @@ local function showTooltip(row)
     local c, p, now = e.c, e.p, time()
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:AddLine(NS.ColoredName(c))
+    if e.hidden then
+        GameTooltip:AddLine("Not tracked — hidden from the window and the login summary", 0.64, 0.61, 0.56, true)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Right-click: track again · forget", 0.2, 1, 0.6)
+        GameTooltip:Show()
+        return
+    end
     GameTooltip:AddLine(string.format("Level %d %s · %s", c.level or 0, className(c.class),
         c.ruleset or "?"), 0.64, 0.61, 0.56)
     if p.maxLevel then
@@ -177,6 +188,17 @@ local function openMenu(row)
     local c = e.c
     MenuUtil.CreateContextMenu(row, function(_, root)
         root:CreateTitle(NS.FullName(c))
+        if c.ignored then
+            root:CreateButton("Track again", function()
+                c.ignored = nil
+                UI.Refresh()
+            end)
+            root:CreateButton("Forget character", function()
+                DB.Forget(e.guid)
+                UI.Refresh()
+            end)
+            return
+        end
         local rank = root:CreateButton("Well Rested rank")
         local function isRank(v) return c.rankManual == v end
         local function setRank(v)
@@ -263,7 +285,8 @@ local function makeRow(i)
     return row
 end
 
-local function makeMaxRow(i)
+-- Dimmed one-line rows, used for max-level and hidden characters.
+local function makeDimRow(pool, i)
     local row = CreateFrame("Button", nil, frame)
     row:SetSize(WIDTH - 4, MAX_ROW_H)
     row:RegisterForClicks("RightButtonUp")
@@ -282,7 +305,7 @@ local function makeMaxRow(i)
     row:SetScript("OnClick", function(self, button)
         if button == "RightButton" then openMenu(self) end
     end)
-    maxRows[i] = row
+    pool[i] = row
     return row
 end
 
@@ -366,6 +389,18 @@ local function build()
     local right = text(footer, "GameFontDisableSmall", "RIGHT")
     right:SetPoint("RIGHT", -PAD, 0)
     right:SetText("Right-click a row for options")
+    -- "N hidden · show": the way back to characters marked "Don't track".
+    footer.hiddenToggle = CreateFrame("Button", nil, footer)
+    footer.hiddenToggle:SetPoint("LEFT", PAD, 0)
+    footer.hiddenToggle:SetHeight(20)
+    footer.hiddenToggle.label = text(footer.hiddenToggle, "GameFontDisableSmall")
+    footer.hiddenToggle.label:SetPoint("LEFT")
+    footer.hiddenToggle:SetScript("OnEnter", function(self) self.label:SetFontObject("GameFontHighlightSmall") end)
+    footer.hiddenToggle:SetScript("OnLeave", function(self) self.label:SetFontObject("GameFontDisableSmall") end)
+    footer.hiddenToggle:SetScript("OnClick", function()
+        showHidden = not showHidden
+        UI.Refresh()
+    end)
 
     frame:SetScript("OnShow", function()
         UI.Refresh()
@@ -449,7 +484,7 @@ end
 
 function UI.Refresh()
     if not frame or not frame:IsShown() then return end
-    local list, maxed, showRuleset, now = entries()
+    local list, maxed, hidden, showRuleset, now = entries()
     if DB.Get("maxLevel") == "hidden" then maxed = {} end
 
     local y = -64
@@ -463,7 +498,7 @@ function UI.Refresh()
     for i = #list + 1, #rows do rows[i]:Hide(); rows[i].entry = nil end
 
     for i, e in ipairs(maxed) do
-        local row = maxRows[i] or makeMaxRow(i)
+        local row = maxRows[i] or makeDimRow(maxRows, i)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 2, y)
         row.entry = e
@@ -475,8 +510,34 @@ function UI.Refresh()
     end
     for i = #maxed + 1, #maxRows do maxRows[i]:Hide(); maxRows[i].entry = nil end
 
+    local shownHidden = showHidden and hidden or {}
+    for i, e in ipairs(shownHidden) do
+        local row = hiddenRows[i] or makeDimRow(hiddenRows, i)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 2, y)
+        row.entry = e
+        row.name:SetText(NS.FullName(e.c) .. ((showRuleset and e.c.ruleset) and (" · " .. e.c.ruleset) or ""))
+        row.level:SetText(e.c.level or "?")
+        row.note:SetText("not tracked — right-click to track again")
+        row:Show()
+        y = y - MAX_ROW_H
+    end
+    for i = #shownHidden + 1, #hiddenRows do hiddenRows[i]:Hide(); hiddenRows[i].entry = nil end
+
+    local toggle = footer.hiddenToggle
+    if #hidden > 0 then
+        toggle.label:SetText(string.format("%d hidden · %s", #hidden, showHidden and "hide" or "show"))
+        toggle:SetWidth(toggle.label:GetStringWidth() + 4)
+        toggle:Show()
+    else
+        showHidden = false
+        toggle:Hide()
+    end
+
     local count = #list + #maxed
-    if count == 0 then
+    if count == 0 and #shownHidden == 0 then
+        empty:SetText(#hidden > 0 and "Every character is hidden. Click \"show\" below to track one again."
+            or "No characters yet. Log in to each alt once and it will appear here.")
         empty:ClearAllPoints()
         empty:SetPoint("TOP", frame, "TOP", 0, y - 16)
         empty:Show()
