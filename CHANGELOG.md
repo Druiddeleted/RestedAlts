@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - Characters hidden with "Don't track" can be brought back: the window footer
   shows "N hidden · show", which lists them as dimmed rows. Right-click one and
