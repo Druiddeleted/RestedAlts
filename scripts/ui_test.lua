@@ -33,7 +33,8 @@ function CreateFrame(_, name) local f = Obj(); frames[#frames + 1] = f; if name 
 UIParent, GameTooltip = Obj(), Obj()
 UISpecialFrames, SlashCmdList, tinsert, date, time, wipe = {}, {}, table.insert, os.date, os.time, function() end
 function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
-C_Timer = { After = function() end, NewTicker = function() return { Cancel = function() end } end, NewTimer = function() return { Cancel = function() end } end }
+local later = {} -- C_Timer.After callbacks with a delay; 0 runs at once
+C_Timer = { After = function(secs, fn) if secs == 0 then fn() else later[#later + 1] = fn end end, NewTicker = function() return { Cancel = function() end } end, NewTimer = function() return { Cancel = function() end } end }
 function UnitGUID() return "me" end
 function UnitName() return "Kharuun", "Family" end
 function UnitClass() return "Warrior", "WARRIOR" end
@@ -48,7 +49,7 @@ function GetZoneText() return "Durotar" end
 function GetSubZoneText() return "" end
 
 -- A Legacy tree with Well Rested at rank 3 on node 502 of the Adventure tree (1188).
-local treeLoaded, wrRank = true, 3
+local treeLoaded, wrRank = false, 3 -- not loaded at PLAYER_LOGIN
 Constants = { LegacyConsts = { LEGACY_TREE_PROFESSIONS_ID = 1187, LEGACY_TREE_ADVENTURE_ID = 1188, LEGACY_TREE_PROGRESSION_ID = 1189 } }
 C_Traits = {
     GetConfigIDByTreeID = function(tree) return treeLoaded and 40 + tree or nil end,
@@ -91,6 +92,9 @@ NS.DB.Init()
 check(RestedAltsDB.version == 3 and RestedAltsDB.chars.full.rank == nil, "old detected ranks are cleared")
 NS.Tracker.Login()
 local me = RestedAltsDB.chars.me
+check(me.rank == nil, "tree not loaded at login: no rank yet")
+treeLoaded = true
+for _, fn in ipairs(later) do fn() end
 check(me.rank == 3 and me.rankDetected == 3, "Well Rested rank read from the Legacy tree: " .. tostring(me.rank))
 check(RestedAltsDB.wellRestedNode and RestedAltsDB.wellRestedNode.node == 502, "Well Rested node found and kept")
 treeLoaded = false

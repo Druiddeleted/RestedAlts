@@ -259,6 +259,9 @@ function T.Login()
     if DB.Recording() then T.ProbeWellRested("login") end
     ready = true
     T.Snapshot("login")
+    -- The Legacy tree can load before the TRAIT_* events are registered; read
+    -- the Well Rested rank again once login has settled.
+    C_Timer.After(5, T.SnapshotSoon)
 end
 
 function T.LoginSummary()
