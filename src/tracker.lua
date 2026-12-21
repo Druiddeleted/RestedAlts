@@ -66,29 +66,22 @@ function NS.ChatName(c)
     return NS.ColoredName(c) .. (NS.Style.ShowClass() and c.class and (" (" .. NS.Style.ClassLabel(c.class) .. ")") or "")
 end
 
--- Well Rested's spell description always reads at the top rank ("accumulates
--- 20% faster"), even on a character with rank 0, so it cannot tell ranks apart
--- (probe log, 2026-11-13). A character that doesn't know the spell has rank 0;
--- only one that knows it falls back to reading the description.
--- Returns the rank, or nil when the spell data isn't loaded yet.
-function T.DetectRank()
-    if not C_Spell then return nil end
-    local info = call(C_Spell.GetSpellInfo, T.WELL_RESTED)
-    if not (info and info.name) then return nil end
-    local known = call(IsPlayerSpell, T.WELL_RESTED) or call(IsSpellKnownOrOverridesKnown, T.WELL_RESTED)
-    if not known then return 0 end
-    local desc = call(C_Spell.GetSpellDescription, T.WELL_RESTED)
-    if not desc or desc == "" then return 0 end
-    local pct = tonumber(desc:match("(%d+)%%"))
-    if not pct then return nil end
-    local rank = math.floor(pct / (R.RANK_BONUS * 100) + 0.5)
-    if rank < 0 or rank > R.MAX_RANK then return nil end
-    return rank
+-- The game gives no reliable reading of the Well Rested rank. The description
+-- reads "20% faster" at rank 0 as well as rank 5 (probe log, 2026-11-13), and
+-- IsPlayerSpell / IsSpellKnown stay false on a rank 5 character (DESIGN.md).
+-- Parsing the description turned every character into rank 5, and checking
+-- "known" first turned every one into rank 0. So the player sets the rank;
+-- until then it is unknown and the projection assumes 0. The dev-build probe
+-- below still logs what the API says, in case a usable signal turns up.
+function T.ApplyRank(c)
+    c.rank = c.rankManual
 end
 
--- A rank set by hand wins over the detected one.
-function T.ApplyRank(c)
-    if c.rankManual ~= nil then c.rank = c.rankManual else c.rank = c.rankDetected end
+-- Once per character: say the rank isn't set, so the "?" doesn't stay a mystery.
+local function askForRank(c)
+    if c.rankManual ~= nil or c.rankAsked or c.maxLevel or c.ignored then return end
+    c.rankAsked = true
+    NS.Say("Set " .. NS.ChatName(c) .. "'s Well Rested rank so its rested cap is right: right-click its row in /rested, or type /rested rank 0-" .. R.MAX_RANK .. ". Until then it assumes rank 0.")
 end
 
 function T.Snapshot(reason)
@@ -133,8 +126,6 @@ function T.Snapshot(reason)
         local sub = GetSubZoneText()
         c.subzone = (sub and sub ~= "") and sub or nil
     end
-    local detected = T.DetectRank()
-    if detected ~= nil then c.rankDetected = detected end
     T.ApplyRank(c)
     c.ts = time()
     if NS.UI then NS.UI.Refresh() end
@@ -181,7 +172,7 @@ function T.ProbeWellRested(why)
         show(call(IsSpellKnownOrOverridesKnown, id)),
         show(info and info.name), show(C_Spell and call(C_Spell.GetSpellSubtext, id)))
     DB.Log("  description=%s", show(C_Spell and call(C_Spell.GetSpellDescription, id)))
-    DB.Log("  aura=%s detectedRank=%s", show(aura), show(T.DetectRank()))
+    DB.Log("  aura=%s", show(aura))
 end
 
 -- Identity values, for the record. The design was built on these (DESIGN.md).
@@ -203,6 +194,8 @@ function T.Login()
     if DB.Recording() then T.ProbeWellRested("login") end
     ready = true
     T.Snapshot("login")
+    local c = T.Current()
+    if c then C_Timer.After(6, function() askForRank(c) end) end
 end
 
 function T.LoginSummary()

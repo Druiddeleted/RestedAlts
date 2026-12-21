@@ -34,10 +34,18 @@ jobs:
           ref: ${{ github.event.inputs.tag || github.ref }}
           fetch-depth: 0
 
+      - name: Run tests
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq luajit
+          luajit scripts/test.lua
+          luajit scripts/ui_test.lua
+
       - name: Extract release notes for this tag
+        env:
+          # Through env, not ${{ }} in the script, so the tag can't inject shell.
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
           # Strip a leading "v" so "v0.1.4" matches "## 0.1.4" in CHANGELOG.md.
           VERSION="${TAG#v}"
           awk -v ver="$VERSION" '

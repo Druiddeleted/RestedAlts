@@ -19,6 +19,8 @@ local function Obj()
             elseif k == "SetText" then self._text = a
             elseif k == "GetText" then return self._text
             elseif k == "SetScale" then self._scale = a
+            elseif k == "SetHeight" then self._h = a
+            elseif k == "GetHeight" then return self._h
             elseif k == "GetScale" or k == "GetEffectiveScale" then return self._scale
             elseif k == "SetPoint" then self._point = { a, b, c, d, e }
             elseif k == "GetPoint" then return unpack(self._point, 1, 5)
@@ -73,6 +75,7 @@ for line in io.lines("RestedAlts.toc") do
     if f then assert(loadfile("src/" .. f))("RestedAlts", NS) end
 end
 NS.DB.Init()
+check(RestedAltsDB.version == 3 and RestedAltsDB.chars.full.rank == nil, "old detected ranks are cleared")
 NS.Tracker.Login()
 NS.Options.Register()
 SlashCmdList.RESTEDALTS("")
@@ -108,6 +111,17 @@ local want = "== RestedAlts|# Window|Show rested as|Max-level characters|Sort by
 check(table.concat(page, "|"):sub(1, #want) == want, "settings page order: " .. table.concat(page, "|"))
 SlashCmdList.RESTEDALTS("")
 check(not RestedAltsFrame._shown, "/rested again closes it")
+
+-- Lots of alts: the window stops at 80% of the screen and the rows scroll.
+UIParent._h = 768
+for i = 1, 40 do
+    RestedAltsDB.chars["alt" .. i] = { name = "Alt" .. i, class = "PRIEST", level = 10, xpMax = 2800, rested = 100, resting = true, ts = now, zone = "Stormwind" }
+end
+settings.RestedAlts_size.set(100)
+SlashCmdList.RESTEDALTS("")
+check(RestedAltsFrame._h <= 768 * 0.8 + 1, "40 characters fit on the screen: frame height " .. tostring(RestedAltsFrame._h))
+check(said("Scroll for more"), "the footer says the list scrolls")
+SlashCmdList.RESTEDALTS("")
 
 if os.getenv("PRINT_METHODS") then local l = {}; for k in pairs(called) do l[#l + 1] = k end; table.sort(l); print(table.concat(l, " ")) end
 if failures == 0 then print("all ui tests passed") else print(failures .. " failure(s)"); os.exit(1) end

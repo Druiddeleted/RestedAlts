@@ -17,7 +17,7 @@ NS.DEV = true
 local DB = {}
 NS.DB = DB
 
-local SCHEMA = 2
+local SCHEMA = 3
 local LOG_MAX = 1000
 
 DB.DEFAULTS = {
@@ -54,6 +54,14 @@ function DB.Init()
     -- Schema 2: ranks detected before 0.1.1 read the top-rank description and
     -- came out 5 on every character; drop them so the next login re-detects.
     if (db.version or SCHEMA) < 2 then
+        for _, c in pairs(db.chars) do
+            c.rankDetected = nil
+            c.rank = c.rankManual
+        end
+    end
+    -- Schema 3: rank detection is gone (see Tracker.ApplyRank). Every detected
+    -- rank was 0 or 5 whatever the real one, so only ranks set by hand stay.
+    if (db.version or SCHEMA) < 3 then
         for _, c in pairs(db.chars) do
             c.rankDetected = nil
             c.rank = c.rankManual

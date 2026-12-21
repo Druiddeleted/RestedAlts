@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Well Rested rank is no longer guessed. The game reports the same thing at every
+  rank, so detection read 0 or 5 whatever the real rank was. Set it once per
+  character: right-click the row, use the settings, or type `/rested rank 0-5`.
+  RestedAlts asks once for each character, and until it's set the times show a
+  `?` and assume rank 0. Ranks you already set by hand are kept.
+- The window scrolls when there are more characters than fit on the screen.
 ## 0.2.0
 
 Restart the game fully after updating. A `/reload` isn't enough this time.
