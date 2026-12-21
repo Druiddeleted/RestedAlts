@@ -83,7 +83,7 @@ are (Hardcore and/or another mode).
 - XP, XP to level, rested XP
 - resting flag (`IsResting()`) and zone/subzone **at the moment of the snapshot**
 - snapshot time
-- Well Rested rank: set by the player; otherwise unknown
+- Well Rested rank: read from the Legacy tree, or set by hand
 - measured rate/cap from past logins (see calibration)
 
 **When a snapshot is taken:** logout, plus whenever rested XP, XP, level,
@@ -149,7 +149,7 @@ ones go first, ordered by how long they've been wasting rested.
   see open questions).
 
 **Row tooltip:** exact rested XP / cap, % of a level, snapshot time, location,
-Well Rested rank (set or not set), and the
+Well Rested rank and where it came from (Legacy tree / by hand / not read yet), and the
 last measured rate compared to the formula.
 
 **Right-click a row:** set Well Rested rank, or forget this character (for
@@ -191,7 +191,7 @@ sliders, arrow dropdowns, search and the Defaults button for free.
 | … include "filling soon" | on / off | on |
 | "Filling soon" threshold | 6–72h | 24h |
 | Logout warning outside a rested area | on / off | on |
-| Well Rested rank (per character) | not set / 0–5 | not set |
+| Well Rested rank (per character) | auto-detect / 0–5 | auto-detect |
 | Don't track this character (per character) | on / off | off |
 | Record login measurements to the log | on / off | on |
 
@@ -217,17 +217,27 @@ On every login the scaffold logs: `UnitGUID`, `UnitName`, `GetRealmName`,
 and return value), plus the build. Log into two characters on different
 rulesets, `/reload`, then `./svlog RestedAlts RestedAltsLog`.
 
-## Well Rested rank
+## Well Rested rank detection
 
-Not detected. 2026-11-07 on the druid: `IsPlayerSpell` / `IsSpellKnown` stay
-false at rank 5 and there is no aura. `C_Spell.GetSpellDescription(1225478)`
-read "accumulates 20% faster … cap is increased by 20%" at rank 5, and the
-2026-11-13 probe found the same text at rank 0. 0.1.0 parsed the % and read 5
-everywhere; 0.1.1 returned 0 unless the spell was known, which reads 0
-everywhere. Since 0.2.1 the player sets the rank per character (row menu,
-settings or `/rested rank`), the addon asks once per character, and an unset
-rank projects as 0 with a `?`. The dev-build probe still logs the spell, aura
-and description on each login.
+The spell (1225478) can't tell ranks apart. 2026-11-07 on the druid:
+`IsPlayerSpell` / `IsSpellKnown` stay false at rank 5 and there is no aura;
+`C_Spell.GetSpellDescription` read "20% faster" at rank 5, and the 2026-11-13
+probe found the same text at rank 0. 0.1.0 parsed the % (5 everywhere), 0.1.1
+returned 0 unless the spell was known (0 everywhere).
+
+Since 0.2.1 the rank comes from the Legacy tree, the way Blizzard's
+Blizzard_LegacySystem UI reads it: `C_Traits.GetConfigIDByTreeID(tree)` for the
+character's config (trees from `Constants.LegacyConsts`, else 1187/1188/1189),
+`GetTreeNodes`, then `GetNodeInfo(config, node)`. The node is found once by its
+definition's spell ID (or the name "Well Rested") and kept in
+`RestedAltsDB.wellRestedNode`. Rank = `currentRank`, else `ranksPurchased`,
+else `activeRank`; SimulationCraft's Forever exporter notes `activeEntry.rank`
+is unreliable on multi-rank Legacy nodes. Read at every snapshot except
+logout, and again on `TRAIT_*` events. Config nil = tree not loaded yet, keep
+the last reading. A rank set by hand overrides it.
+
+**To confirm in game:** `/rested probe` on a character with a partial rank
+(1-4) logs the node info and the rank read.
 
 Also found: at a real logout `UnitXPMax` already reads 0, so the logout snapshot
 only stamps the time and keeps the event-driven values.

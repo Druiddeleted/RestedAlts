@@ -2,11 +2,11 @@
 
 ## Unreleased
 
-- Well Rested rank is no longer guessed. The game reports the same thing at every
-  rank, so detection read 0 or 5 whatever the real rank was. Set it once per
-  character: right-click the row, use the settings, or type `/rested rank 0-5`.
-  RestedAlts asks once for each character, and until it's set the times show a
-  `?` and assume rank 0. Ranks you already set by hand are kept.
+- Fixed: Well Rested rank is now read from the character's Legacy tree. Before,
+  it was read from the spell, which shows the same thing at every rank, so most
+  characters came out as rank 0 or 5 whatever they had. Old readings are
+  cleared, and each character gets its real rank the next time you log in to
+  it. Ranks you set by hand are kept.
 - The window scrolls when there are more characters than fit on the screen.
 ## 0.2.0
 

@@ -59,8 +59,8 @@ function DB.Init()
             c.rank = c.rankManual
         end
     end
-    -- Schema 3: rank detection is gone (see Tracker.ApplyRank). Every detected
-    -- rank was 0 or 5 whatever the real one, so only ranks set by hand stay.
+    -- Schema 3: ranks read from the spell (0.1.0 to 0.2.0) were 0 or 5 whatever
+    -- the real rank; drop them so the next login reads the Legacy tree.
     if (db.version or SCHEMA) < 3 then
         for _, c in pairs(db.chars) do
             c.rankDetected = nil

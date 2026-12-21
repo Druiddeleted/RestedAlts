@@ -66,22 +66,81 @@ function NS.ChatName(c)
     return NS.ColoredName(c) .. (NS.Style.ShowClass() and c.class and (" (" .. NS.Style.ClassLabel(c.class) .. ")") or "")
 end
 
--- The game gives no reliable reading of the Well Rested rank. The description
--- reads "20% faster" at rank 0 as well as rank 5 (probe log, 2026-11-13), and
--- IsPlayerSpell / IsSpellKnown stay false on a rank 5 character (DESIGN.md).
--- Parsing the description turned every character into rank 5, and checking
--- "known" first turned every one into rank 0. So the player sets the rank;
--- until then it is unknown and the projection assumes 0. The dev-build probe
--- below still logs what the API says, in case a usable signal turns up.
-function T.ApplyRank(c)
-    c.rank = c.rankManual
+-- Well Rested is a node in the Legacy talent trees, read the way Blizzard's
+-- Legacy UI reads them: C_Traits.GetConfigIDByTreeID(tree) for the character's
+-- config, then GetNodeInfo(config, node). The spell itself is no use: its
+-- description reads the top rank even at rank 0, and IsPlayerSpell stays
+-- false at rank 5 (DESIGN.md).
+local TREES = { 1187, 1188, 1189 } -- Professions, Adventure, Progression
+
+local function trees()
+    local k = Constants and Constants.LegacyConsts
+    if k and k.LEGACY_TREE_ADVENTURE_ID then
+        return { k.LEGACY_TREE_ADVENTURE_ID, k.LEGACY_TREE_PROFESSIONS_ID, k.LEGACY_TREE_PROGRESSION_ID }
+    end
+    return { TREES[2], TREES[1], TREES[3] }
 end
 
--- Once per character: say the rank isn't set, so the "?" doesn't stay a mystery.
-local function askForRank(c)
-    if c.rankManual ~= nil or c.rankAsked or c.maxLevel or c.ignored then return end
-    c.rankAsked = true
-    NS.Say("Set " .. NS.ChatName(c) .. "'s Well Rested rank so its rested cap is right: right-click its row in /rested, or type /rested rank 0-" .. R.MAX_RANK .. ". Until then it assumes rank 0.")
+-- The spell ID and name behind a tree node.
+local function nodeSpell(configID, node)
+    local entryID = (node.activeEntry and node.activeEntry.entryID) or (node.entryIDs and node.entryIDs[1])
+    if not entryID then return nil end
+    local entry = call(C_Traits.GetEntryInfo, configID, entryID)
+    local def = entry and entry.definitionID and call(C_Traits.GetDefinitionInfo, entry.definitionID)
+    if not def then return nil end
+    local name = def.overrideName
+    if (not name or name == "") and def.spellID and C_Spell then name = call(C_Spell.GetSpellName, def.spellID) end
+    return def.spellID, name
+end
+
+-- Walk the trees for the Well Rested node. Node IDs are the same on every
+-- character, so the answer is kept account-wide.
+local function findNode()
+    for _, treeID in ipairs(trees()) do
+        local configID = treeID and call(C_Traits.GetConfigIDByTreeID, treeID)
+        if configID then
+            for _, nodeID in ipairs(call(C_Traits.GetTreeNodes, treeID) or {}) do
+                local node = call(C_Traits.GetNodeInfo, configID, nodeID)
+                if node then
+                    local spellID, name = nodeSpell(configID, node)
+                    if spellID == T.WELL_RESTED or name == "Well Rested" then
+                        return { tree = treeID, node = nodeID }
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- The rank in this character's Legacy tree, or nil when the tree isn't loaded
+-- yet (early in login) or the client has no Legacy trees.
+function T.DetectRank()
+    if not (C_Traits and C_Traits.GetConfigIDByTreeID and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo) then return nil end
+    local db = RestedAltsDB
+    local where = db.wellRestedNode
+    for attempt = 1, 2 do
+        if not where then
+            where = findNode()
+            if not where then return nil end
+            db.wellRestedNode = where
+        end
+        local configID = call(C_Traits.GetConfigIDByTreeID, where.tree)
+        if not configID then return nil end
+        local node = call(C_Traits.GetNodeInfo, configID, where.node)
+        if node and node.ID ~= 0 and node.maxRanks ~= 0 then
+            -- currentRank counts points spent; activeEntry.rank isn't reliable on
+            -- multi-rank Legacy nodes (SimulationCraft's Forever exporter).
+            local rank = node.currentRank or node.ranksPurchased or node.activeRank or 0
+            return math.max(0, math.min(R.MAX_RANK, rank))
+        end
+        where, db.wellRestedNode = nil, nil -- stale node: search again
+    end
+    return nil
+end
+
+-- A rank set by hand wins over the detected one.
+function T.ApplyRank(c)
+    if c.rankManual ~= nil then c.rank = c.rankManual else c.rank = c.rankDetected end
 end
 
 function T.Snapshot(reason)
@@ -126,6 +185,8 @@ function T.Snapshot(reason)
         local sub = GetSubZoneText()
         c.subzone = (sub and sub ~= "") and sub or nil
     end
+    local detected = T.DetectRank()
+    if detected ~= nil then c.rankDetected = detected end
     T.ApplyRank(c)
     c.ts = time()
     if NS.UI then NS.UI.Refresh() end
@@ -173,6 +234,10 @@ function T.ProbeWellRested(why)
         show(info and info.name), show(C_Spell and call(C_Spell.GetSpellSubtext, id)))
     DB.Log("  description=%s", show(C_Spell and call(C_Spell.GetSpellDescription, id)))
     DB.Log("  aura=%s", show(aura))
+    local where = RestedAltsDB.wellRestedNode
+    local configID = where and C_Traits and call(C_Traits.GetConfigIDByTreeID, where.tree)
+    DB.Log("  legacy node=%s config=%s info=%s detectedRank=%s", show(where), show(configID),
+        show(configID and call(C_Traits.GetNodeInfo, configID, where.node)), show(T.DetectRank()))
 end
 
 -- Identity values, for the record. The design was built on these (DESIGN.md).
@@ -194,8 +259,6 @@ function T.Login()
     if DB.Recording() then T.ProbeWellRested("login") end
     ready = true
     T.Snapshot("login")
-    local c = T.Current()
-    if c then C_Timer.After(6, function() askForRank(c) end) end
 end
 
 function T.LoginSummary()

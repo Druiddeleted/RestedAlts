@@ -22,7 +22,7 @@ The character you're playing is pinned at the top. Characters at max level go to
 
 ## Well Rested (Legacy talent)
 
-The game doesn't report your Well Rested rank reliably, so set it once per character: right-click the character's row, use the settings, or type `/rested rank <0-5>`. Until you do, the addon assumes rank 0 and marks the times with a `?`.
+The addon reads each character's Well Rested rank from its Legacy tree when you log in, so there's nothing to set up. If it ever gets it wrong, set the rank by hand per character: right-click the row, use the settings, or type `/rested rank <0-5|auto>`.
 
 ## Forever-aware
 
@@ -45,7 +45,7 @@ All options are in the game's own menu: **Options → AddOns → RestedAlts**. A
 
 - `/rested`: toggle the window
 - `/rested settings`: open settings
-- `/rested rank <0-5|clear>`: this character's Well Rested rank
+- `/rested rank <0-5|auto>`: this character's Well Rested rank
 - `/rested forget <name>`: remove a character
 - `/rested track <name>`: track a character you hid with "Don't track"
 - `/rested summary`: print the login summary now

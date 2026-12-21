@@ -137,13 +137,14 @@ local function showTooltip(row)
         GameTooltip:AddDoubleLine("Resting", string.format("out in the world, %.1f%% per 8h (unconfirmed)", per8), Q[1], Q[2], Q[3], 1, 1, 1)
     end
     local rankText
-    if c.rank ~= nil then rankText = "rank " .. c.rank
-    else rankText = "not set, assumed 0" end
+    if c.rankManual ~= nil then rankText = "rank " .. c.rankManual .. " (set by hand)"
+    elseif c.rank ~= nil then rankText = "rank " .. c.rank .. " (from Legacy tree)"
+    else rankText = "not read yet, assumed 0" end
     GameTooltip:AddDoubleLine("Well Rested", rankText,
         Q[1], Q[2], Q[3], 1, 1, 1)
     -- Explain the "?" the row puts on Full in (see uncertain()).
     if c.rank == nil then
-        GameTooltip:AddLine("? = estimate until you set the Well Rested rank (right-click)", Q[1], Q[2], Q[3], true)
+        GameTooltip:AddLine("? = estimate until you log in once to read Well Rested", Q[1], Q[2], Q[3], true)
     elseif not c.resting then
         GameTooltip:AddLine("? = estimate: the out-of-inn rate is unconfirmed", Q[1], Q[2], Q[3], true)
     end
@@ -195,7 +196,7 @@ local function openMenu(row)
             T.ApplyRank(c)
             UI.Refresh()
         end
-        rank:CreateRadio("Not set (assumes 0)", function() return c.rankManual == nil end, function() setRank(nil) end)
+        rank:CreateRadio("Auto-detect", function() return c.rankManual == nil end, function() setRank(nil) end)
         for r = 0, R.MAX_RANK do
             rank:CreateRadio(tostring(r), isRank, setRank, r)
         end

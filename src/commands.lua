@@ -4,7 +4,7 @@ local DB, R, T = NS.DB, NS.Rules, NS.Tracker
 local HELP = {
     "/rested: open or close the window",
     "/rested settings: open the settings",
-    "/rested rank [0-5||clear]: show or set this character's Well Rested rank",
+    "/rested rank [0-5||auto]: show or set this character's Well Rested rank (auto = read from the Legacy tree)",
     "/rested forget <name>: remove a character (first or full name)",
     "/rested track <name>: track a character you hid with \"Don't track\"",
     "/rested summary: print the login summary now",
@@ -61,15 +61,15 @@ SlashCmdList.RESTEDALTS = function(msg)
         local n = tonumber(v)
         if not c then return end
         local function report()
-            NS.Say("Well Rested rank for " .. NS.ChatName(c) .. ": " .. (c.rankManual and tostring(c.rankManual) or "not set (assumes 0)"))
+            NS.Say("Well Rested rank for " .. NS.ChatName(c) .. ": " .. (c.rankManual and (tostring(c.rankManual) .. " (set by hand)") or ("auto (" .. tostring(c.rankDetected or "not read yet") .. ")")))
         end
         if v == "" then return report() end
-        if v == "clear" or v == "auto" or v == "unknown" or v == "?" then
+        if v == "auto" or v == "clear" or v == "unknown" or v == "?" then
             c.rankManual = nil
         elseif n and n >= 0 and n <= R.MAX_RANK and n == math.floor(n) then
             c.rankManual = n
         else
-            return NS.Say("usage: /rested rank [0-" .. R.MAX_RANK .. "||clear]")
+            return NS.Say("usage: /rested rank [0-" .. R.MAX_RANK .. "||auto]")
         end
         T.ApplyRank(c)
         DB.Log("rank %s set to %s", c.name or "?", tostring(c.rankManual))

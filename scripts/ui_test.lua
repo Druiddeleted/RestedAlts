@@ -47,6 +47,19 @@ function GetRealmName() return "" end
 function GetZoneText() return "Durotar" end
 function GetSubZoneText() return "" end
 
+-- A Legacy tree with Well Rested at rank 3 on node 502 of the Adventure tree (1188).
+local treeLoaded, wrRank = true, 3
+Constants = { LegacyConsts = { LEGACY_TREE_PROFESSIONS_ID = 1187, LEGACY_TREE_ADVENTURE_ID = 1188, LEGACY_TREE_PROGRESSION_ID = 1189 } }
+C_Traits = {
+    GetConfigIDByTreeID = function(tree) return treeLoaded and 40 + tree or nil end,
+    GetTreeNodes = function(tree) return tree == 1188 and { 501, 502 } or { 600 } end,
+    GetNodeInfo = function(_, node)
+        return { ID = node, maxRanks = 5, currentRank = node == 502 and wrRank or 1, activeEntry = { entryID = node * 10, rank = 1 } }
+    end,
+    GetEntryInfo = function(_, entry) return { definitionID = entry + 1 } end,
+    GetDefinitionInfo = function(def) return { spellID = def == 5021 and 1225478 or 99 } end,
+}
+
 -- A fake settings panel that writes down its sections and settings in order.
 local page, settings = {}, {}
 local function layout() return { AddInitializer = function(_, i) page[#page + 1] = "# " .. i end } end
@@ -77,6 +90,18 @@ end
 NS.DB.Init()
 check(RestedAltsDB.version == 3 and RestedAltsDB.chars.full.rank == nil, "old detected ranks are cleared")
 NS.Tracker.Login()
+local me = RestedAltsDB.chars.me
+check(me.rank == 3 and me.rankDetected == 3, "Well Rested rank read from the Legacy tree: " .. tostring(me.rank))
+check(RestedAltsDB.wellRestedNode and RestedAltsDB.wellRestedNode.node == 502, "Well Rested node found and kept")
+treeLoaded = false
+NS.Tracker.Snapshot("update")
+check(me.rank == 3, "tree not loaded yet: keeps the last reading")
+treeLoaded, wrRank = true, 5
+NS.Tracker.Snapshot("update")
+check(me.rank == 5, "a point spent shows up at the next snapshot")
+me.rankManual = 2; NS.Tracker.ApplyRank(me)
+check(me.rank == 2, "a rank set by hand wins")
+me.rankManual = nil; NS.Tracker.ApplyRank(me)
 NS.Options.Register()
 SlashCmdList.RESTEDALTS("")
 check(RestedAltsFrame and RestedAltsFrame._shown, "/rested opens the window")
