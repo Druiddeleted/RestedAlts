@@ -22,7 +22,7 @@ The character you're playing is pinned at the top. Characters at max level go to
 
 ## Well Rested (Legacy talent)
 
-The addon reads your Well Rested rank from the talent itself, so there's nothing to set up. If detection ever gets it wrong, you can set the rank by hand per character, under the settings or with `/rested rank <0-5|auto>`.
+The addon reads each character's Well Rested rank from its Legacy tree when you log in, so there's nothing to set up. If it ever gets it wrong, set the rank by hand per character: right-click the row, use the settings, or type `/rested rank <0-5|auto>`.
 
 ## Forever-aware
 

@@ -33,7 +33,7 @@ local function registerCharacter(parent)
             T.ApplyRank(c)
             NS.UI.Refresh()
         end, ranks,
-        "Your Well Rested Legacy talent rank on this character. Raises the rested cap and rate by 4% per rank. Auto-detect reads it from the talent's description; set it by hand only if detection is wrong.")
+        "Your Well Rested Legacy talent rank on this character. Raises the rested cap and rate by 4% per rank. Auto-detect reads it from your Legacy tree; set it by hand only if that's wrong.")
     o:Toggle("ignore", "Don't track", false, function() return c.ignored == true end,
         function(v)
             c.ignored = v and true or nil

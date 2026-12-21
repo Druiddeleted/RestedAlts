@@ -18,6 +18,8 @@ local Q = S.QUIET
 local function paint(s, color) return "|c" .. color .. s .. "|r" end
 
 local frame, colHeader, footer, empty
+local body, list, thumb -- the rows scroll inside body once they outgrow the screen
+local contentH, viewH = 0, 0
 local rows, maxRows, hiddenRows = {}, {}, {}
 local ticker
 local showHidden = false -- this session only: list "don't track" characters
@@ -136,13 +138,13 @@ local function showTooltip(row)
     end
     local rankText
     if c.rankManual ~= nil then rankText = "rank " .. c.rankManual .. " (set by hand)"
-    elseif c.rank ~= nil then rankText = "rank " .. c.rank .. " (detected)"
-    else rankText = "not detected, assumed 0" end
+    elseif c.rank ~= nil then rankText = "rank " .. c.rank .. " (from Legacy tree)"
+    else rankText = "not read yet, assumed 0" end
     GameTooltip:AddDoubleLine("Well Rested", rankText,
         Q[1], Q[2], Q[3], 1, 1, 1)
     -- Explain the "?" the row puts on Full in (see uncertain()).
     if c.rank == nil then
-        GameTooltip:AddLine("? = estimate until you log in once to detect Well Rested", Q[1], Q[2], Q[3], true)
+        GameTooltip:AddLine("? = estimate until you log in once to read Well Rested", Q[1], Q[2], Q[3], true)
     elseif not c.resting then
         GameTooltip:AddLine("? = estimate: the out-of-inn rate is unconfirmed", Q[1], Q[2], Q[3], true)
     end
@@ -217,8 +219,21 @@ end
 
 local solid = S.Solid
 
+-- Scroll the rows to `v` (clamped), and move the thumb on the right edge to match.
+local function scrollTo(v)
+    local maxScroll = math.max(0, contentH - viewH)
+    v = math.max(0, math.min(maxScroll, v or 0))
+    body:SetVerticalScroll(v)
+    if maxScroll <= 0 then thumb:Hide(); return end
+    local h = math.max(24, viewH * viewH / contentH)
+    thumb:SetHeight(h)
+    thumb:ClearAllPoints()
+    thumb:SetPoint("TOPRIGHT", body, "TOPRIGHT", -1, -(viewH - h) * v / maxScroll)
+    thumb:Show()
+end
+
 local function makeRow(i)
-    local row = S.Row(frame) -- picked = the character you're playing
+    local row = S.Row(list) -- picked = the character you're playing
     row:SetSize(WIDTH - 4, ROW_H)
     row:RegisterForClicks("RightButtonUp")
     row.divider = solid(row, "BORDER", S.EDGE)
@@ -261,7 +276,7 @@ end
 
 -- Dimmed one-line rows, used for max-level and hidden characters.
 local function makeDimRow(pool, i)
-    local row = CreateFrame("Button", nil, frame)
+    local row = CreateFrame("Button", nil, list)
     row:SetSize(WIDTH - 4, MAX_ROW_H)
     row:RegisterForClicks("RightButtonUp")
     local bg = solid(row, "BACKGROUND", { 0.07, 0.066, 0.063, 1 })
@@ -312,6 +327,20 @@ local function build()
     col("Rested", COL.rested)
     col("Full in", 0, "RIGHT")
 
+    body = CreateFrame("ScrollFrame", nil, frame)
+    body:SetPoint("TOPLEFT", 2, -64)
+    body:SetWidth(WIDTH - 4)
+    body:EnableMouseWheel(true)
+    body:SetScript("OnMouseWheel", function(self, delta)
+        scrollTo((self:GetVerticalScroll() or 0) - delta * ROW_H * 2)
+    end)
+    list = CreateFrame("Frame", nil, body)
+    list:SetWidth(WIDTH - 4)
+    body:SetScrollChild(list)
+    thumb = solid(body, "OVERLAY", { S.GOLD[1], S.GOLD[2], S.GOLD[3], 0.6 })
+    thumb:SetWidth(3)
+    thumb:Hide()
+
     empty = text(frame, "GameFontDisable", "CENTER")
     empty:SetText("No characters yet. Log in to each alt once and it will appear here.")
 
@@ -322,6 +351,7 @@ local function build()
     local right = text(footer, "GameFontDisableSmall", "RIGHT")
     right:SetPoint("RIGHT", -PAD - 12, 0) -- clear of the size corner
     right:SetText("Right-click a row for options")
+    footer.hint = right
     -- "Show 2 hidden": the way back to characters marked "Don't track".
     footer.hiddenToggle = S.Link(footer, "", function()
         showHidden = not showHidden
@@ -412,23 +442,23 @@ end
 
 function UI.Refresh()
     if not frame or not frame:IsShown() then return end
-    local list, maxed, hidden, showRuleset, now = entries()
+    local chars, maxed, hidden, showRuleset, now = entries()
     if DB.Get("maxLevel") == "hidden" then maxed = {} end
 
-    local y = -64
-    for i, e in ipairs(list) do
+    local y = 0
+    for i, e in ipairs(chars) do
         local row = rows[i] or makeRow(i)
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 2, y)
+        row:SetPoint("TOPLEFT", 0, y)
         paintRow(row, e, showRuleset, now)
         y = y - ROW_H
     end
-    for i = #list + 1, #rows do rows[i]:Hide(); rows[i].entry = nil end
+    for i = #chars + 1, #rows do rows[i]:Hide(); rows[i].entry = nil end
 
     for i, e in ipairs(maxed) do
         local row = maxRows[i] or makeDimRow(maxRows, i)
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 2, y)
+        row:SetPoint("TOPLEFT", 0, y)
         row.entry = e
         row.name:SetText(NS.FullName(e.c) .. ((showRuleset and e.c.ruleset) and (" · " .. e.c.ruleset) or ""))
         row.level:SetText(e.c.level or "?")
@@ -442,7 +472,7 @@ function UI.Refresh()
     for i, e in ipairs(shownHidden) do
         local row = hiddenRows[i] or makeDimRow(hiddenRows, i)
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 2, y)
+        row:SetPoint("TOPLEFT", 0, y)
         row.entry = e
         row.name:SetText(NS.FullName(e.c) .. ((showRuleset and e.c.ruleset) and (" · " .. e.c.ruleset) or ""))
         row.level:SetText(e.c.level or "?")
@@ -461,7 +491,17 @@ function UI.Refresh()
         toggle:Hide()
     end
 
-    local count = #list + #maxed
+    -- At most 80% of the screen; past that the rows scroll.
+    contentH = -y
+    local screen = (UIParent:GetHeight() or 768) / (frame:GetScale() or 1)
+    viewH = math.min(contentH, math.max(ROW_H * 3, math.floor(screen * 0.8) - 64 - 28))
+    list:SetHeight(math.max(contentH, 1))
+    body:SetHeight(math.max(viewH, 1))
+    scrollTo(body:GetVerticalScroll())
+    footer.hint:SetText(contentH > viewH and "Scroll for more · right-click a row for options" or "Right-click a row for options")
+    y = -64 - viewH
+
+    local count = #chars + #maxed
     if count == 0 and #shownHidden == 0 then
         empty:SetText(#hidden > 0 and "Every character is hidden. Click \"+ Show hidden\" below to track one again."
             or "No characters yet. Log in to each alt once and it will appear here.")

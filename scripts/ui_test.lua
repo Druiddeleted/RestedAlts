@@ -19,6 +19,8 @@ local function Obj()
             elseif k == "SetText" then self._text = a
             elseif k == "GetText" then return self._text
             elseif k == "SetScale" then self._scale = a
+            elseif k == "SetHeight" then self._h = a
+            elseif k == "GetHeight" then return self._h
             elseif k == "GetScale" or k == "GetEffectiveScale" then return self._scale
             elseif k == "SetPoint" then self._point = { a, b, c, d, e }
             elseif k == "GetPoint" then return unpack(self._point, 1, 5)
@@ -31,7 +33,8 @@ function CreateFrame(_, name) local f = Obj(); frames[#frames + 1] = f; if name 
 UIParent, GameTooltip = Obj(), Obj()
 UISpecialFrames, SlashCmdList, tinsert, date, time, wipe = {}, {}, table.insert, os.date, os.time, function() end
 function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
-C_Timer = { After = function() end, NewTicker = function() return { Cancel = function() end } end, NewTimer = function() return { Cancel = function() end } end }
+local later = {} -- C_Timer.After callbacks with a delay; 0 runs at once
+C_Timer = { After = function(secs, fn) if secs == 0 then fn() else later[#later + 1] = fn end end, NewTicker = function() return { Cancel = function() end } end, NewTimer = function() return { Cancel = function() end } end }
 function UnitGUID() return "me" end
 function UnitName() return "Kharuun", "Family" end
 function UnitClass() return "Warrior", "WARRIOR" end
@@ -44,6 +47,19 @@ function UnitFactionGroup() return "Horde" end
 function GetRealmName() return "" end
 function GetZoneText() return "Durotar" end
 function GetSubZoneText() return "" end
+
+-- A Legacy tree with Well Rested at rank 3 on node 502 of the Adventure tree (1188).
+local treeLoaded, wrRank = false, 3 -- not loaded at PLAYER_LOGIN
+Constants = { LegacyConsts = { LEGACY_TREE_PROFESSIONS_ID = 1187, LEGACY_TREE_ADVENTURE_ID = 1188, LEGACY_TREE_PROGRESSION_ID = 1189 } }
+C_Traits = {
+    GetConfigIDByTreeID = function(tree) return treeLoaded and 40 + tree or nil end,
+    GetTreeNodes = function(tree) return tree == 1188 and { 501, 502 } or { 600 } end,
+    GetNodeInfo = function(_, node)
+        return { ID = node, maxRanks = 5, currentRank = node == 502 and wrRank or 1, activeEntry = { entryID = node * 10, rank = 1 } }
+    end,
+    GetEntryInfo = function(_, entry) return { definitionID = entry + 1 } end,
+    GetDefinitionInfo = function(def) return { spellID = def == 5021 and 1225478 or 99 } end,
+}
 
 -- A fake settings panel that writes down its sections and settings in order.
 local page, settings = {}, {}
@@ -73,7 +89,23 @@ for line in io.lines("RestedAlts.toc") do
     if f then assert(loadfile("src/" .. f))("RestedAlts", NS) end
 end
 NS.DB.Init()
+check(RestedAltsDB.version == 3 and RestedAltsDB.chars.full.rank == nil, "old detected ranks are cleared")
 NS.Tracker.Login()
+local me = RestedAltsDB.chars.me
+check(me.rank == nil, "tree not loaded at login: no rank yet")
+treeLoaded = true
+for _, fn in ipairs(later) do fn() end
+check(me.rank == 3 and me.rankDetected == 3, "Well Rested rank read from the Legacy tree: " .. tostring(me.rank))
+check(RestedAltsDB.wellRestedNode and RestedAltsDB.wellRestedNode.node == 502, "Well Rested node found and kept")
+treeLoaded = false
+NS.Tracker.Snapshot("update")
+check(me.rank == 3, "tree not loaded yet: keeps the last reading")
+treeLoaded, wrRank = true, 5
+NS.Tracker.Snapshot("update")
+check(me.rank == 5, "a point spent shows up at the next snapshot")
+me.rankManual = 2; NS.Tracker.ApplyRank(me)
+check(me.rank == 2, "a rank set by hand wins")
+me.rankManual = nil; NS.Tracker.ApplyRank(me)
 NS.Options.Register()
 SlashCmdList.RESTEDALTS("")
 check(RestedAltsFrame and RestedAltsFrame._shown, "/rested opens the window")
@@ -108,6 +140,17 @@ local want = "== RestedAlts|# Window|Show rested as|Max-level characters|Sort by
 check(table.concat(page, "|"):sub(1, #want) == want, "settings page order: " .. table.concat(page, "|"))
 SlashCmdList.RESTEDALTS("")
 check(not RestedAltsFrame._shown, "/rested again closes it")
+
+-- Lots of alts: the window stops at 80% of the screen and the rows scroll.
+UIParent._h = 768
+for i = 1, 40 do
+    RestedAltsDB.chars["alt" .. i] = { name = "Alt" .. i, class = "PRIEST", level = 10, xpMax = 2800, rested = 100, resting = true, ts = now, zone = "Stormwind" }
+end
+settings.RestedAlts_size.set(100)
+SlashCmdList.RESTEDALTS("")
+check(RestedAltsFrame._h <= 768 * 0.8 + 1, "40 characters fit on the screen: frame height " .. tostring(RestedAltsFrame._h))
+check(said("Scroll for more"), "the footer says the list scrolls")
+SlashCmdList.RESTEDALTS("")
 
 if os.getenv("PRINT_METHODS") then local l = {}; for k in pairs(called) do l[#l + 1] = k end; table.sort(l); print(table.concat(l, " ")) end
 if failures == 0 then print("all ui tests passed") else print(failures .. " failure(s)"); os.exit(1) end

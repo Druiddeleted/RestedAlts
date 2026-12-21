@@ -14,6 +14,8 @@ f:RegisterEvent("PLAYER_LOGIN")
 local SNAPSHOT_EVENTS = {
     "PLAYER_UPDATE_RESTING", "UPDATE_EXHAUSTION", "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP",
     "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
+    -- Legacy trees: loaded after login, and changed when points are spent.
+    "TRAIT_CONFIG_LIST_UPDATED", "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED",
 }
 
 f:SetScript("OnEvent", function(_, event, arg1)

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: Well Rested rank is now read from the character's Legacy tree. Before,
+  it was read from the spell, which shows the same thing at every rank, so most
+  characters came out as rank 0 or 5 whatever they had. Old readings are
+  cleared, and each character gets its real rank the next time you log in to
+  it. Ranks you set by hand are kept.
+- The window scrolls when there are more characters than fit on the screen.
 ## 0.2.0
 
 Restart the game fully after updating. A `/reload` isn't enough this time.
