@@ -2,18 +2,18 @@ local _, NS = ...
 local DB, R, T = NS.DB, NS.Rules, NS.Tracker
 
 local HELP = {
-    "/rested — toggle the window",
-    "/rested config — open settings",
-    "/rested rank [0-5||auto] — show or set this character's Well Rested rank (auto = detect)",
-    "/rested forget <name> — remove a character (first or full name)",
-    "/rested track <name> — track a character you hid with \"Don't track\"",
-    "/rested summary — print the login summary now",
+    "/rested: open or close the window",
+    "/rested settings: open the settings",
+    "/rested rank [0-5||auto]: show or set this character's Well Rested rank (auto = detect)",
+    "/rested forget <name>: remove a character (first or full name)",
+    "/rested track <name>: track a character you hid with \"Don't track\"",
+    "/rested summary: print the login summary now",
 }
 
 if NS.DEV then
-    HELP[#HELP + 1] = "/rested probe — log what the game reports (identity, Well Rested)"
-    HELP[#HELP + 1] = "/rested log [n] — show the last n log lines (default 20)"
-    HELP[#HELP + 1] = "/rested log clear — clear the log"
+    HELP[#HELP + 1] = "/rested probe: log what the game reports (identity, Well Rested)"
+    HELP[#HELP + 1] = "/rested log [n]: show the last n log lines (default 20)"
+    HELP[#HELP + 1] = "/rested log clear: clear the log"
 end
 
 -- The one character matching a first or full name, or nil after saying why.
@@ -33,7 +33,7 @@ local function forget(name)
     if not g then return end
     local c = DB.Char(g)
     DB.Forget(g)
-    NS.Say("forgot " .. NS.ColoredName(c))
+    NS.Say("forgot " .. NS.ChatName(c))
     if NS.UI then NS.UI.Refresh() end
 end
 
@@ -41,9 +41,9 @@ local function track(name)
     local g = findByName(name)
     if not g then return end
     local c = DB.Char(g)
-    if not c.ignored then return NS.Say(NS.ColoredName(c) .. " is already tracked") end
+    if not c.ignored then return NS.Say(NS.ChatName(c) .. " is already tracked") end
     c.ignored = nil
-    NS.Say("tracking " .. NS.ColoredName(c) .. " again")
+    NS.Say("tracking " .. NS.ChatName(c) .. " again")
     if NS.UI then NS.UI.Refresh() end
 end
 
@@ -53,7 +53,7 @@ SlashCmdList.RESTEDALTS = function(msg)
     cmd = (cmd or ""):lower()
     if cmd == "" then
         NS.UI.Toggle()
-    elseif cmd == "config" or cmd == "options" then
+    elseif cmd == "settings" or cmd == "config" or cmd == "options" then
         NS.Options.Open()
     elseif cmd == "rank" then
         local c = T.Current()
@@ -61,7 +61,7 @@ SlashCmdList.RESTEDALTS = function(msg)
         local n = tonumber(v)
         if not c then return end
         local function report()
-            NS.Say("Well Rested rank for " .. NS.ColoredName(c) .. ": " .. (c.rankManual and (tostring(c.rankManual) .. " (set by hand)") or ("auto (" .. tostring(c.rankDetected or "not detected") .. ")")))
+            NS.Say("Well Rested rank for " .. NS.ChatName(c) .. ": " .. (c.rankManual and (tostring(c.rankManual) .. " (set by hand)") or ("auto (" .. tostring(c.rankDetected or "not detected") .. ")")))
         end
         if v == "" then return report() end
         if v == "auto" or v == "unknown" or v == "?" then
@@ -84,7 +84,7 @@ SlashCmdList.RESTEDALTS = function(msg)
     elseif cmd == "probe" and NS.DEV then
         T.ProbeIdentity()
         T.ProbeWellRested("probe")
-        NS.Say("probe logged — /reload to write it to disk")
+        NS.Say("probe logged. /reload to write it to disk")
     elseif cmd == "log" and NS.DEV then
         if rest == "clear" then
             DB.ClearLog()

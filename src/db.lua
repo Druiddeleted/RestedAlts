@@ -29,6 +29,8 @@ DB.DEFAULTS = {
     soonHours = 24,
     logoutWarn = true,
     recordMeasurements = true,
+    palette = "default",        -- colours: see Style.lua
+    size = 100,                 -- window size, percent
     minimap = { hide = false },  -- LibDBIcon's own table
 }
 
@@ -63,6 +65,16 @@ function DB.Init()
         if db.settings[k] == nil then db.settings[k] = copy(v) end
     end
 end
+
+NS.Style.Setup({
+    name = "RestedAlts", prefix = "RestedAlts",
+    classNames = true,
+    colours = "Changes the rested bars, \"inn / city\" and FULL.",
+    settings = function() return RestedAltsDB and RestedAltsDB.settings end,
+    samples = { { "info", "resting" }, { "warn", "full" } },
+    changed = function(key, value) if NS.OnSettingChanged then NS.OnSettingChanged(key, value) end end,
+    log = function(...) DB.Log(...) end,
+})
 
 function DB.Get(key) return RestedAltsDB.settings[key] end
 

@@ -1,33 +1,19 @@
 local _, NS = ...
-local DB, R, T = NS.DB, NS.Rules, NS.Tracker
+local DB, R, T, S = NS.DB, NS.Rules, NS.Tracker, NS.Style
 
 -- The /rested window: one row per character, built once and repainted.
 
 local UI = {}
 NS.UI = UI
 
-local WIDTH, PAD = 744, 14
+local WIDTH, PAD = 744, S.PAD
 local ROW_H, MAX_ROW_H = 40, 28
 local COL = { name = 14, level = 206, where = 246, rested = 456, restedW = 160 }
 
-local C = {
-    border = { 0.54, 0.43, 0.17 },
-    bg = { 0.055, 0.055, 0.063, 0.96 },
-    header = { 0.09, 0.08, 0.06, 1 },
-    line = { 0.14, 0.12, 0.09, 1 },
-    text = "ffe6e0d0",
-    dim = "ffa39c8e",
-    gold = "ffffd100",
-    blue = "ff7fa9ff",
-    orange = "ffffa94d",
-    red = "ffff8a7a",
-    maxText = "ff8a8478",
-}
-local BAR = {
-    full = { 0.88, 0.44, 0.37 },
-    resting = { 0.30, 0.53, 1.00 },
-    world = { 0.79, 0.51, 0.18 },
-}
+-- Shared colours (Style.lua). Full and resting follow the palette setting; each
+-- also has its own words, and full a warning sign.
+local C = { text = S.Hex(S.BODY), dim = S.Hex(S.QUIET), gold = S.Hex(S.GOLD) }
+local Q = S.QUIET
 
 local function paint(s, color) return "|c" .. color .. s .. "|r" end
 
@@ -100,10 +86,6 @@ end
 
 -- ------------------------------------------------------------- tooltip -----
 
-local function className(token)
-    return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[token]) or token or "?"
-end
-
 local function showTooltip(row)
     local e = row.entry
     if not e then return end
@@ -111,64 +93,63 @@ local function showTooltip(row)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:AddLine(NS.ColoredName(c))
     if e.hidden then
-        GameTooltip:AddLine("Not tracked — hidden from the window and the login summary", 0.64, 0.61, 0.56, true)
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("Right-click: track again · forget", 0.2, 1, 0.6)
+        GameTooltip:AddLine("Not tracked: hidden from the window and the login summary", Q[1], Q[2], Q[3], true)
+        S.TipHint("Right-click: track again, or forget")
         GameTooltip:Show()
         return
     end
-    GameTooltip:AddLine(string.format("Level %d %s · %s", c.level or 0, className(c.class),
-        c.ruleset or "?"), 0.64, 0.61, 0.56)
+    GameTooltip:AddLine(string.format("Level %d %s · %s", c.level or 0, S.ClassLabel(c.class),
+        c.ruleset or "?"), Q[1], Q[2], Q[3])
     if p.maxLevel then
-        GameTooltip:AddLine("Max level — no rested XP", 0.64, 0.61, 0.56)
+        GameTooltip:AddLine("Max level: no rested XP", Q[1], Q[2], Q[3])
         GameTooltip:Show()
         return
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddDoubleLine("Rested now", R.CommaNumber(p.rested) .. " / " .. R.CommaNumber(p.cap) .. " XP", 0.64, 0.61, 0.56, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Rested now", R.CommaNumber(p.rested) .. " / " .. R.CommaNumber(p.cap) .. " XP", Q[1], Q[2], Q[3], 1, 1, 1)
     GameTooltip:AddDoubleLine("Bubbles", string.format("%d / %d · %d%% of a level",
-        math.floor(p.bubbles), math.floor(p.capBubbles + 0.5), math.floor(p.bubbles * 5 + 0.5)), 0.64, 0.61, 0.56, 1, 1, 1)
+        math.floor(p.bubbles), math.floor(p.capBubbles + 0.5), math.floor(p.bubbles * 5 + 0.5)), Q[1], Q[2], Q[3], 1, 1, 1)
     local fullLine
     if p.isFull then
         fullLine = "full for " .. R.Duration(now - p.fullAt)
     elseif p.fullAt then
         fullLine = R.Duration(p.fullAt - now) .. " (" .. date("%a %H:%M", p.fullAt) .. ")"
     else
-        fullLine = "paused — not resting"
+        fullLine = "paused, not resting"
     end
-    GameTooltip:AddDoubleLine("Full in", fullLine, 0.64, 0.61, 0.56, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Full in", fullLine, Q[1], Q[2], Q[3], 1, 1, 1)
     GameTooltip:AddLine(" ")
     local where = c.zone or "?"
     if c.subzone then where = c.subzone .. ", " .. where end
     if e.current then
-        GameTooltip:AddDoubleLine("Now", where, 0.64, 0.61, 0.56, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Now", where, Q[1], Q[2], Q[3], 1, 1, 1)
     else
-        GameTooltip:AddDoubleLine("Logged out", where .. " · " .. date("%a %H:%M", c.ts), 0.64, 0.61, 0.56, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Logged out", where .. " · " .. date("%a %H:%M", c.ts), Q[1], Q[2], Q[3], 1, 1, 1)
     end
     local per8 = (p.rate or 0) * 8 * 3600 / (c.xpMax or 1) * 100
     if c.resting then
-        GameTooltip:AddDoubleLine("Resting", string.format("inn / city — %.1f%% per 8h", per8), 0.64, 0.61, 0.56, 0.5, 0.66, 1)
+        GameTooltip:AddDoubleLine("Resting", string.format("inn / city, %.1f%% per 8h", per8), Q[1], Q[2], Q[3], S.Color("info"))
     elseif e.current then
-        GameTooltip:AddDoubleLine("Resting", "no — not gaining while online", 0.64, 0.61, 0.56, 1, 0.66, 0.3)
+        GameTooltip:AddDoubleLine("Resting", "no, not gaining while online", Q[1], Q[2], Q[3], 1, 1, 1)
     else
-        GameTooltip:AddDoubleLine("Resting", string.format("world — %.1f%% per 8h (unconfirmed)", per8), 0.64, 0.61, 0.56, 1, 0.66, 0.3)
+        GameTooltip:AddDoubleLine("Resting", string.format("out in the world, %.1f%% per 8h (unconfirmed)", per8), Q[1], Q[2], Q[3], 1, 1, 1)
     end
     local rankText
     if c.rankManual ~= nil then rankText = "rank " .. c.rankManual .. " (set by hand)"
     elseif c.rank ~= nil then rankText = "rank " .. c.rank .. " (detected)"
-    else rankText = "not detected — assumed 0" end
+    else rankText = "not detected, assumed 0" end
     GameTooltip:AddDoubleLine("Well Rested", rankText,
-        0.64, 0.61, 0.56, 1, 1, 1)
+        Q[1], Q[2], Q[3], 1, 1, 1)
     -- Explain the "?" the row puts on Full in (see uncertain()).
     if c.rank == nil then
-        GameTooltip:AddLine("? = estimate until you log in once to detect Well Rested", 0.64, 0.61, 0.56, true)
+        GameTooltip:AddLine("? = estimate until you log in once to detect Well Rested", Q[1], Q[2], Q[3], true)
     elseif not c.resting then
-        GameTooltip:AddLine("? = estimate: the out-of-inn rate is unconfirmed", 0.64, 0.61, 0.56, true)
+        GameTooltip:AddLine("? = estimate: the out-of-inn rate is unconfirmed", Q[1], Q[2], Q[3], true)
     end
     local m = NS.DEV and c.lastMeasure
     if m then
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("Measured on last login", 0.64, 0.61, 0.56)
+        GameTooltip:AddLine("Measured on last login", Q[1], Q[2], Q[3])
         if m.hitCap then
             GameTooltip:AddLine(string.format("at cap: %d%% of a level", math.floor(m.afterPctLevel + 0.5)), 1, 1, 1)
         else
@@ -176,11 +157,21 @@ local function showTooltip(row)
         end
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Right-click: Well Rested rank · don't track · forget", 0.2, 1, 0.6)
+    S.TipHint("Right-click: Well Rested rank, don't track, or forget")
     GameTooltip:Show()
 end
 
 -- ---------------------------------------------------------------- menu -----
+
+function UI.AskForget(guid, c)
+    S.Popup({
+        owner = frame,
+        title = "Forget " .. NS.FullName(c) .. "?",
+        text = "Removes this character and its rested XP from the list. It comes back the next time you log in to it.",
+        yes = "Forget",
+        onYes = function() DB.Forget(guid) UI.Refresh() end,
+    })
+end
 
 local function openMenu(row)
     local e = row.entry
@@ -193,10 +184,7 @@ local function openMenu(row)
                 c.ignored = nil
                 UI.Refresh()
             end)
-            root:CreateButton("Forget character", function()
-                DB.Forget(e.guid)
-                UI.Refresh()
-            end)
+            root:CreateButton("Forget character...", function() UI.AskForget(e.guid, c) end)
             return
         end
         local rank = root:CreateButton("Well Rested rank")
@@ -214,10 +202,7 @@ local function openMenu(row)
             c.ignored = true
             UI.Refresh()
         end)
-        root:CreateButton("Forget character", function()
-            DB.Forget(e.guid)
-            UI.Refresh()
-        end)
+        root:CreateButton("Forget character...", function() UI.AskForget(e.guid, c) end)
     end)
 end
 
@@ -230,24 +215,13 @@ local function text(parent, template, justify)
     return fs
 end
 
-local function solid(parent, layer, rgba)
-    local t = parent:CreateTexture(nil, layer or "BACKGROUND")
-    t:SetColorTexture(rgba[1], rgba[2], rgba[3], rgba[4] or 1)
-    return t
-end
+local solid = S.Solid
 
 local function makeRow(i)
-    local row = CreateFrame("Button", nil, frame)
+    local row = S.Row(frame) -- picked = the character you're playing
     row:SetSize(WIDTH - 4, ROW_H)
     row:RegisterForClicks("RightButtonUp")
-    local line = solid(row, "BORDER", C.line)
-    line:SetPoint("TOPLEFT"); line:SetPoint("TOPRIGHT"); line:SetHeight(1)
-    local hl = row:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints(); hl:SetColorTexture(1, 0.82, 0, 0.06)
-    -- Shown only on the pinned current-character row.
-    row.pinBg = solid(row, "BACKGROUND", { 1, 0.82, 0, 0.07 })
-    row.pinBg:SetAllPoints()
-    row.divider = solid(row, "BORDER", { C.border[1], C.border[2], C.border[3], 1 })
+    row.divider = solid(row, "BORDER", S.EDGE)
     row.divider:SetPoint("BOTTOMLEFT"); row.divider:SetPoint("BOTTOMRIGHT"); row.divider:SetHeight(2)
 
     row.name = text(row, "GameFontNormal")
@@ -265,7 +239,7 @@ local function makeRow(i)
     row.restedText = text(row, "GameFontHighlightSmall")
     row.restedText:SetPoint("TOPLEFT", COL.rested, -7)
     row.bar = CreateFrame("StatusBar", nil, row)
-    row.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    row.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
     row.bar:SetMinMaxValues(0, 1)
     row.bar:SetSize(COL.restedW, 6)
     row.bar:SetPoint("BOTTOMLEFT", COL.rested, 9)
@@ -292,7 +266,7 @@ local function makeDimRow(pool, i)
     row:RegisterForClicks("RightButtonUp")
     local bg = solid(row, "BACKGROUND", { 0.07, 0.066, 0.063, 1 })
     bg:SetAllPoints()
-    local line = solid(row, "BORDER", C.line)
+    local line = solid(row, "BORDER", S.LINE)
     line:SetPoint("TOPLEFT"); line:SetPoint("TOPRIGHT"); line:SetHeight(1)
     row.name = text(row, "GameFontDisable")
     row.name:SetPoint("LEFT", COL.name, 0)
@@ -309,68 +283,27 @@ local function makeDimRow(pool, i)
     return row
 end
 
-local function savePosition()
-    local point, _, rel, x, y = frame:GetPoint(1)
-    DB.Settings().window = { point = point, rel = rel, x = x, y = y }
-end
-
 local function build()
     frame = CreateFrame("Frame", "RestedAltsFrame", UIParent, "BackdropTemplate")
     frame:SetWidth(WIDTH)
     frame:SetFrameStrata("DIALOG")
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        savePosition()
-    end)
-    frame:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = 2,
-    })
-    frame:SetBackdropColor(unpack(C.bg))
-    frame:SetBackdropBorderColor(unpack(C.border))
-    local pos = DB.Settings().window
-    if pos then
-        frame:SetPoint(pos.point, UIParent, pos.rel or pos.point, pos.x, pos.y)
-    else
-        frame:SetPoint("CENTER")
-    end
+    frame:SetToplevel(true)
+    S.Backdrop(frame)
+    S.Movable(frame)
+    S.Sized(frame)
     tinsert(UISpecialFrames, "RestedAltsFrame") -- Escape closes it
 
-    local head = solid(frame, "BORDER", C.header)
-    head:SetPoint("TOPLEFT", 2, -2); head:SetPoint("TOPRIGHT", -2, -2); head:SetHeight(38)
-    local title = text(frame, "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", PAD, -13)
-    title:SetText("RestedAlts")
+    local title = S.Header(frame, "RestedAlts")
     frame.subtitle = text(frame, "GameFontDisableSmall")
     frame.subtitle:SetPoint("LEFT", title, "RIGHT", 10, -1)
-
-    local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -4, -4)
-    local gear = CreateFrame("Button", nil, frame)
-    gear:SetSize(20, 20)
-    gear:SetPoint("RIGHT", close, "LEFT", -4, 0)
-    gear:SetNormalTexture("Interface\\Icons\\INV_Misc_Gear_01")
-    gear:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    gear:SetScript("OnClick", function() if NS.Options then NS.Options.Open() end end)
-    gear:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Settings")
-        GameTooltip:Show()
-    end)
-    gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    S.Gear(frame, S.Close(frame), function() NS.Options.Open() end)
+    S.Grip(frame)
 
     colHeader = CreateFrame("Frame", nil, frame)
     colHeader:SetSize(WIDTH - 4, 24)
     colHeader:SetPoint("TOPLEFT", 2, -40)
     local function col(label, x, justify)
-        local fs = text(colHeader, "GameFontDisableSmall", justify)
-        fs:SetText(label:upper())
+        local fs = S.Heading(colHeader, label)
         if justify == "RIGHT" then fs:SetPoint("RIGHT", -PAD, 0) else fs:SetPoint("LEFT", x, 0) end
     end
     col("Character", COL.name)
@@ -384,23 +317,17 @@ local function build()
 
     footer = CreateFrame("Frame", nil, frame)
     footer:SetSize(WIDTH - 4, 26)
-    local fl = solid(footer, "BORDER", C.line)
+    local fl = solid(footer, "BORDER", S.LINE)
     fl:SetPoint("TOPLEFT"); fl:SetPoint("TOPRIGHT"); fl:SetHeight(1)
     local right = text(footer, "GameFontDisableSmall", "RIGHT")
-    right:SetPoint("RIGHT", -PAD, 0)
+    right:SetPoint("RIGHT", -PAD - 12, 0) -- clear of the size corner
     right:SetText("Right-click a row for options")
-    -- "N hidden · show": the way back to characters marked "Don't track".
-    footer.hiddenToggle = CreateFrame("Button", nil, footer)
-    footer.hiddenToggle:SetPoint("LEFT", PAD, 0)
-    footer.hiddenToggle:SetHeight(20)
-    footer.hiddenToggle.label = text(footer.hiddenToggle, "GameFontDisableSmall")
-    footer.hiddenToggle.label:SetPoint("LEFT")
-    footer.hiddenToggle:SetScript("OnEnter", function(self) self.label:SetFontObject("GameFontHighlightSmall") end)
-    footer.hiddenToggle:SetScript("OnLeave", function(self) self.label:SetFontObject("GameFontDisableSmall") end)
-    footer.hiddenToggle:SetScript("OnClick", function()
+    -- "Show 2 hidden": the way back to characters marked "Don't track".
+    footer.hiddenToggle = S.Link(footer, "", function()
         showHidden = not showHidden
         UI.Refresh()
-    end)
+    end, true)
+    footer.hiddenToggle:SetPoint("LEFT", PAD, 0)
 
     frame:SetScript("OnShow", function()
         UI.Refresh()
@@ -417,9 +344,10 @@ end
 local function paintRow(row, e, showRuleset, now)
     local c, p = e.c, e.p
     row.entry = e
-    -- Full name on top; ruleset and "playing now" go on the line under it.
+    -- Full name on top; class (if asked for), ruleset and "playing now" go on the line under it.
     row.name:SetText(NS.ColoredName(c))
     local sub = {}
+    if S.ShowClass() and c.class then sub[#sub + 1] = S.ClassLabel(c.class) end
     if showRuleset and c.ruleset then sub[#sub + 1] = c.ruleset end
     if e.current then sub[#sub + 1] = "playing now" end
     row.name:ClearAllPoints()
@@ -433,24 +361,24 @@ local function paintRow(row, e, showRuleset, now)
     row.level:SetText(c.level or "?")
     row.zone:SetText(c.zone or "?")
     if c.resting then
-        row.rest:SetText(paint("inn / city", C.blue))
+        row.rest:SetText(S.Paint(S.ColorOf("info"), "inn / city"))
     elseif e.current then
-        row.rest:SetText(paint("not resting", C.orange))
+        row.rest:SetText(paint("not resting", C.dim))
     else
-        row.rest:SetText(paint("world — slow", C.orange))
+        row.rest:SetText(paint("out in the world, slow", C.dim))
     end
     row.restedText:SetText(UI.RestedText(p))
     row.bar:SetValue(p.cap > 0 and p.rested / p.cap or 0)
-    local bar = p.isFull and BAR.full or (c.resting and BAR.resting or BAR.world)
+    local bar = p.isFull and S.ColorOf("warn") or (c.resting and S.ColorOf("info") or S.QUIET)
     row.bar:SetStatusBarColor(bar[1], bar[2], bar[3])
 
-    row.pinBg:SetShown(e.pinned == true)
+    row:SetPicked(e.pinned == true)
     row.divider:SetShown(e.pinned == true)
 
     local q = uncertain(c) and " ?" or ""
     if p.noData then
         row.restedText:SetText(paint("no XP data yet", C.dim))
-        row.full:SetText(paint("—", C.dim))
+        row.full:SetText(paint("?", C.dim))
         row.fullSub:SetText("log in once to fix")
     elseif e.pinned and not p.isFull and not c.resting then
         row.full:SetText(paint("online", C.text))
@@ -459,7 +387,7 @@ local function paintRow(row, e, showRuleset, now)
         row.full:SetText(paint(R.Duration(p.fullAt - now) .. (c.rank == nil and " ?" or ""), C.text))
         row.fullSub:SetText("resting now")
     elseif p.isFull then
-        row.full:SetText(paint("FULL", C.red))
+        row.full:SetText(S.Marked("warn", "FULL"))
         row.fullSub:SetText("wasting " .. R.Duration(now - p.fullAt))
     elseif not p.fullAt then
         row.full:SetText(paint("paused", C.dim))
@@ -467,12 +395,12 @@ local function paintRow(row, e, showRuleset, now)
     else
         local left = p.fullAt - now
         local soon = left <= (DB.Get("soonHours") or 24) * 3600
-        local color = soon and C.gold or (c.resting and C.text or C.orange)
+        local color = soon and C.gold or (c.resting and C.text or C.dim)
         row.full:SetText(paint(R.Duration(left) .. q, color))
         if soon then
             row.fullSub:SetText("filling soon")
         elseif not c.resting then
-            row.fullSub:SetText("4× slower")
+            row.fullSub:SetText("4x slower")
         elseif c.rank then
             row.fullSub:SetText("Well Rested " .. c.rank)
         else
@@ -504,7 +432,7 @@ function UI.Refresh()
         row.entry = e
         row.name:SetText(NS.FullName(e.c) .. ((showRuleset and e.c.ruleset) and (" · " .. e.c.ruleset) or ""))
         row.level:SetText(e.c.level or "?")
-        row.note:SetText("max level")
+        row.note:SetText((S.ShowClass() and e.c.class and (S.ClassLabel(e.c.class) .. ", ") or "") .. "max level")
         row:Show()
         y = y - MAX_ROW_H
     end
@@ -518,7 +446,7 @@ function UI.Refresh()
         row.entry = e
         row.name:SetText(NS.FullName(e.c) .. ((showRuleset and e.c.ruleset) and (" · " .. e.c.ruleset) or ""))
         row.level:SetText(e.c.level or "?")
-        row.note:SetText("not tracked — right-click to track again")
+        row.note:SetText((S.ShowClass() and e.c.class and (S.ClassLabel(e.c.class) .. ", ") or "") .. "not tracked: right-click to track again")
         row:Show()
         y = y - MAX_ROW_H
     end
@@ -526,8 +454,7 @@ function UI.Refresh()
 
     local toggle = footer.hiddenToggle
     if #hidden > 0 then
-        toggle.label:SetText(string.format("%d hidden · %s", #hidden, showHidden and "hide" or "show"))
-        toggle:SetWidth(toggle.label:GetStringWidth() + 4)
+        toggle:SetLabel(string.format(showHidden and "Hide %d again" or "+ Show %d hidden", #hidden))
         toggle:Show()
     else
         showHidden = false
@@ -536,7 +463,7 @@ function UI.Refresh()
 
     local count = #list + #maxed
     if count == 0 and #shownHidden == 0 then
-        empty:SetText(#hidden > 0 and "Every character is hidden. Click \"show\" below to track one again."
+        empty:SetText(#hidden > 0 and "Every character is hidden. Click \"+ Show hidden\" below to track one again."
             or "No characters yet. Log in to each alt once and it will appear here.")
         empty:ClearAllPoints()
         empty:SetPoint("TOP", frame, "TOP", 0, y - 16)
@@ -553,12 +480,12 @@ function UI.Refresh()
     frame.subtitle:SetText(string.format("%d character%s · sorted by %s", count, count == 1 and "" or "s", sortLabel))
 end
 
-function UI.Toggle()
-    if not frame then build() end
-    frame:SetShown(not frame:IsShown())
-end
-
 function UI.Show()
     if not frame then build() end
+    if not frame:IsShown() then frame.RestorePlace() end
     frame:Show()
+end
+
+function UI.Toggle()
+    if frame and frame:IsShown() then frame:Hide() else UI.Show() end
 end

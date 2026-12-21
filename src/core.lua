@@ -1,9 +1,7 @@
 local ADDON_NAME, NS = ...
 local DB, T = NS.DB, NS.Tracker
 
-function NS.Say(msg)
-    print("|cff33ff99[RestedAlts]|r " .. msg)
-end
+NS.Say = NS.Style.Say
 
 function NS.OnSettingChanged()
     if NS.UI then NS.UI.Refresh() end

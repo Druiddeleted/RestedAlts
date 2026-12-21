@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0
+
+Restart the game fully after updating. A `/reload` isn't enough this time.
+
+- New **Size** setting (70-150%): use the slider in the settings, or drag the window's bottom-right corner.
+- New **Colours** setting with choices for colour blindness. By default it follows the game's own Colorblind Filter.
+- New **Show class names** setting: writes each class under the name, so you don't have to tell it by colour. Off unless the game's UI Colorblind Mode is on.
+- Full characters now have a warning sign as well as a colour. Slow resting is grey, so orange only means full.
+- "Forget character" in the right-click menu now asks first.
+- Hidden characters come back with a "+ Show hidden" link at the bottom.
+- `/rested settings` opens the settings.
+- Fixed: some symbols the game font can't draw.
+
 ## 0.1.2
 
 - Characters hidden with "Don't track" can be brought back: the window footer

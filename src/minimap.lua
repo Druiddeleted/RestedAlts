@@ -21,7 +21,7 @@ function M.Init()
             if button == "RightButton" then NS.Options.Open() else NS.UI.Toggle() end
         end,
         OnTooltipShow = function(tt)
-            tt:AddLine("RestedAlts")
+            tt:AddLine("RestedAlts", 1, 1, 1)
             local now, full, soon = time(), 0, 0
             local soonSecs = (DB.Get("soonHours") or 24) * 3600
             for g, c in pairs(DB.Chars()) do
@@ -31,10 +31,10 @@ function M.Init()
                     elseif p.fullAt and p.fullAt - now <= soonSecs then soon = soon + 1 end
                 end
             end
-            tt:AddDoubleLine("Full", tostring(full), 1, 0.82, 0, 1, 1, 1)
-            tt:AddDoubleLine("Filling soon", tostring(soon), 1, 0.82, 0, 1, 1, 1)
-            tt:AddLine(" ")
-            tt:AddLine("|cffaaaaaaLeft-click: window.  Right-click: settings.|r")
+            local q = NS.Style.QUIET
+            tt:AddDoubleLine("Full", tostring(full), q[1], q[2], q[3], 1, 1, 1)
+            tt:AddDoubleLine("Filling soon", tostring(soon), q[1], q[2], q[3], 1, 1, 1)
+            NS.Style.MinimapHints(tt)
         end,
     })
     icon:Register(ADDON_NAME, obj, DB.Get("minimap"))

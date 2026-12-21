@@ -56,10 +56,14 @@ end
 
 -- Class-coloured full name.
 function NS.ColoredName(c)
-    local color = c.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
     local name = NS.FullName(c)
-    if color and color.colorStr then return "|c" .. color.colorStr .. name .. "|r" end
-    return name
+    if not c.class then return name end
+    return NS.Style.Paint({ NS.Style.ClassColor(c.class) }, name)
+end
+
+-- For chat: with "Show class names" on, the class follows the name.
+function NS.ChatName(c)
+    return NS.ColoredName(c) .. (NS.Style.ShowClass() and c.class and (" (" .. NS.Style.ClassLabel(c.class) .. ")") or "")
 end
 
 -- Well Rested's spell description always reads at the top rank ("accumulates
@@ -225,19 +229,19 @@ function T.LoginSummary()
     local function list(items, fmt)
         local out = {}
         for _, it in ipairs(items) do
-            out[#out + 1] = string.format(fmt, NS.ColoredName(it.c), R.Duration(it.t))
+            out[#out + 1] = string.format(fmt, NS.ChatName(it.c), R.Duration(it.t))
         end
         return table.concat(out, ", ")
     end
     if #full > 0 then parts[#parts + 1] = "Full: " .. list(full, "%s (wasting %s)") end
     if #soon > 0 then parts[#parts + 1] = "Filling soon: " .. list(soon, "%s (%s)") end
-    NS.Say(table.concat(parts, " · ") .. " — /rested for all")
+    NS.Say(table.concat(parts, " · ") .. ". Type /rested to see everyone.")
 end
 
 function T.LogoutWarning()
     if not DB.Get("logoutWarn") or IsResting() then return end
     local c = T.Current()
     if c and (c.maxLevel or c.ignored) then return end
-    NS.Say("|cffffa94dNot in a rested area|r — " .. (c and NS.ColoredName(c) or "this character")
-        .. " will build rested 4× slower here.")
+    NS.Say(NS.Style.Marked("warn", "Not in a rested area:") .. " " .. (c and NS.ChatName(c) or "this character")
+        .. " will build rested 4x slower here.")
 end
